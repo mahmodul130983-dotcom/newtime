@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Next-Gen Digital Universe</title>
+    <style>
+        :root {
+            --neon-cyan: #00f3ff;
+            --neon-magenta: #ff007f;
+            --bg-dark: #05050a;
+            --glass-bg: rgba(10, 10, 25, 0.35);
+            --glass-border: rgba(0, 243, 255, 0.2);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-dark);
+            font-family: 'Courier New', Courier, monospace;
+            color: #ffffff;
+        }
+
+        #webgl-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* Immersive UI Overlay Layer */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+            display: grid;
+            grid-template-columns: 320px 1fr 380px;
+            grid-template-rows: 80px 1fr 60px;
+            padding: 20px;
+            gap: 20px;
+        }
+
+        .interactive {
+            pointer-events: auto;
+        }
+
+        /* Glassmorphic Core Styling */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px) saturate(160%);
+            -webkit-backdrop-filter: blur(12px) saturate(160%);
+            border: 1px solid var(--glass-border);
+            border-radius: 6px;
+            padding: 20px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5),
+                        inset 0 0 15px rgba(0, 243, 255, 0.05);
+            transition: all 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        .glass-panel:hover {
+            border-color: var(--neon-cyan);
+            box-shadow: 0 8px 32px 0 rgba(0, 243, 255, 0.15),
+                        inset 0 0 20px rgba(0, 243, 255, 0.1);
+            transform: translateY(-2px);
+        }
+
+        /* Header Layout */
+        header {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(0, 243, 255, 0.1);
+            background: linear-gradient(180deg, rgba(5,5,10,0.6) 0%, rgba(5,5,10,0) 100%);
+        }
+
+        .brand {
+            font-size: 1.2rem;
+            font-weight: bold;
+            letter-spacing: 4px;
+            color: #fff;
+            text-shadow: 0 0 10px var(--neon-cyan);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand::before {
+            content: '';
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background: var(--neon-cyan);
+            box-shadow: 0 0 8px var(--neon-cyan);
+        }
+
+        .system-status {
+            font-size: 0.75rem;
+            color: var(--neon-cyan);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        /* Left Control Panel */
+        .left-sidebar {
+            grid-column: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .panel-title {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 15px;
+            color: var(--neon-cyan);
+            border-left: 2px solid var(--neon-magenta);
+            padding-left: 8px;
+        }
+
+        .nav-btn {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 12px;
+            border-radius: 4px;
+            color: #ccc;
+            text-align: left;
+            font-family: inherit;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .nav-btn:hover, .nav-btn.active {
+            background: rgba(0, 243, 255, 0.1);
+            border-color: var(--neon-cyan);
+            color: #fff;
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.2);
+            padding-left: 18px;
+        }
+
+        /* Right Telemetry / Node Info Panel */
+        .right-sidebar {
+            grid-column: 3;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .telemetry-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 0.75rem;
+            color: #aaa;
+        }
+
+        .telemetry-val {
+            color: var(--neon-cyan);
+            font-weight: bold;
+        }
+
+        /* Experimental Center Target Box */
+        .center-crosshair {
+            grid-column: 2;
+            align-self: center;
+            justify-self: center;
+            width: 40px;
+            height: 40px;
+            position: relative;
+            opacity: 0.4;
+        }
+
+        .center-crosshair::before, .center-crosshair::after {
+            content: '';
+            position: absolute;
+            background: var(--neon-cyan);
+        }
+
+        .center-crosshair::before { top: 19px; left: 0; width: 40px; height: 2px; }
+        .center-crosshair::after { top: 0; left: 19px; width: 2px; height: 40px; }
+
+        /* Footer Spatial Matrix Coordinates */
+        footer {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.7rem;
+            color: rgba(255,255,255,0.4);
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+
+        /* Scanning HUD Animations */
+        .scan-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, var(--glass-border), transparent);
+            animation: scan 6s linear infinite;
+            pointer-events: none;
+            z-index: 3;
+        }
+
+        @keyframes scan {
+            0% { top: 0%; }
+            100% { top: 100%; }
+        }
+    </style>
+    <!-- Three.js Library CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div class="scan-line"></div>
+    <div id="webgl-container"></div>
+
+    <div id="ui-layer">
+        <header class="interactive">
+            <div class="brand">NEXUS_OS</div>
+            <div class="system-status" id="clock">SYS_STATUS: ACTIVE // LOG_026</div>
+        </header>
+
+        <div class="left-sidebar interactive">
+            <div class="glass-panel">
+                <div class="panel-title">Dimensional Anchors</div>
+                <button class="nav-btn active" onclick="switchDimension(0, this)">01 // NEBULA FLOW</button>
+                <button class="nav-btn" onclick="switchDimension(1, this)">02 // QUANTUM CORE</button>
+                <button class="nav-btn" onclick="switchDimension(2, this)">03 // MATRIX HORIZON</button>
+            </div>
+
+            <div class="glass-panel">
+                <div class="panel-title">Environmental Data</div>
+                <p style="font-size: 0.75rem; color:#888; line-height:1.4;">
+                    Fluid motion engine tracking mouse vector velocity mapping directly into deep WebGL particle vector spaces.
+                </p>
+            </div>
+        </div>
+
+        <div class="center-crosshair"></div>
+
+        <div class="right-sidebar interactive">
+            <div class="glass-panel" style="height: 100%;">
+                <div class="panel-title">Realtime Telemetry</div>
+                
+                <div class="telemetry-row">
+                    <span>VECTOR INERTIA</span>
+                    <span class="telemetry-val" id="val-inertia">0.0000</span>
+                </div>
+                <div class="telemetry-row">
+                    <span>PARTICLE FREQ</span>
+                    <span class="telemetry-val" id="val-freq">60,000 SPHERES</span>
+                </div>
+                <div class="telemetry-row">
+                    <span>CHROMA WARP</span>
+                    <span class="telemetry-val" style="color:var(--neon-magenta)">DYNAMIC</span>
+                </div>
+
+                <div style="margin-top: 30px; border-top: 1px solid rgba(255,255,255,0.1); padding-top:15px;">
+                    <div class="panel-title" style="font-size:0.75rem;">Diagnostics</div>
+                    <div id="bar-container" style="display:flex; gap:3px; height:40px; align-items:flex-end;">
+                        <!-- Generated via JS -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="interactive">
+            <div>COORDINATES MAP: <span id="val-coords">X:0.00 Y:0.00</span></div>
+            <div>EXPERIMENTAL QUANTUM FRAMEWORK v4.0.26</div>
+        </footer>
+    </div>
+
+    <script>
+        // --- Global Config & State ---
+        const PARTICLE_COUNT = 60000;
+        let scene, camera, renderer, particleSystem, geometry;
+        let targetRotationX = 0, targetRotationY = 0;
+        let currentRotationX = 0, currentRotationY = 0;
+        let mouseX = 0, mouseY = 0;
+        
+        // Particle Attribute Arrays
+        let basePositions = [];
+        let activeDimension = 0;
+
+        // UI Element Selection
+        const valInertia = document.getElementById('val-inertia');
+        const valCoords = document.getElementById('val-coords');
+        const barContainer = document.getElementById('bar-container');
+
+        // --- Init Architecture ---
+        function init() {
+            const container = document.getElementById('webgl-container');
+
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x05050a, 0.007);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 120;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // Construct Particle Matrices
+            geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(PARTICLE_COUNT * 3);
+            const colors = new Float32Array(PARTICLE_COUNT * 3);
+
+            const color1 = new THREE.Color(0x00f3ff); // Neon Cyan
+            const color2 = new THREE.Color(0xff007f); // Neon Magenta
+
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                // Generate different mathematical structures/shapes
+                const i3 = i * 3;
+                
+                // Dim 0: Nebula Star Field Structure
+                const radius = Math.random() * 90 + 10;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos((Math.random() * 2) - 1);
+
+                const x = radius * Math.sin(phi) * Math.cos(theta);
+                const y = radius * Math.sin(phi) * Math.sin(theta);
+                const z = radius * Math.cos(phi);
+
+                basePositions.push({
+                    dim0: [x, y, z],
+                    dim1: [
+                        Math.sin(theta) * (30 + Math.random() * 40),
+                        (Math.random() - 0.5) * 120,
+                        Math.cos(theta) * (30 + Math.random() * 40)
+                    ],
+                    dim2: [
+                        (Math.random() - 0.5) * 200,
+                        Math.sin(x * 0.05) * 20 + (Math.random() - 0.5) * 10,
+                        (Math.random() - 0.5) * 200
+                    ]
+                });
+
+                // Set initial position configuration
+                positions[i3] = x;
+                positions[i3+1] = y;
+                positions[i3+2] = z;
+
+                // Color Blend Gradients (Neon mix)
+                const mixedColor = color1.clone().lerp(color2, Math.random());
+                colors[i3] = mixedColor.r;
+                colors[i3+1] = mixedColor.g;
+                colors[i3+2] = mixedColor.b;
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            // Custom Texture Procedural Generation for Smooth Particles
+            const canvas = document.createElement('canvas');
+            canvas.width = 16; canvas.height = 16;
+            const ctx = canvas.getContext('2d');
+            const gradient = ctx.createRadialGradient(8, 8, 0, 8, 8, 8);
+            gradient.addColorStop(0, 'rgba(255,255,255,1)');
+            gradient.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = gradient; ctx.fillRect(0,0,16,16);
+            const particleTexture = new THREE.CanvasTexture(canvas);
+
+            // Material Configuration
+            const material = new THREE.PointsMaterial({
+                size: 0.6,
+                map: particleTexture,
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                vertexColors: true
+            });
+
+            particleSystem = new THREE.Points(geometry, material);
+            scene.add(particleSystem);
+
+            // UI Diagnostics simulation initialization
+            for(let i=0; i<25; i++) {
+                let bar = document.createElement('div');
+                bar.style.width = '6px';
+                bar.style.backgroundColor = 'rgba(0, 243, 255, 0.3)';
+                bar.style.height = Math.random() * 100 + '%';
+                barContainer.appendChild(bar);
+            }
+
+            // Events Tracking
+            window.addEventListener('resize', onWindowResize);
+            window.addEventListener('mousemove', onMouseMove);
+            
+            animate();
+        }
+
+        // --- Interaction Handlers ---
+        function onMouseMove(event) {
+            mouseX = (event.clientX - window.innerWidth / 2);
+            mouseY = (event.clientY - window.innerHeight / 2);
+
+            targetRotationY = (mouseX / window.innerWidth) * 0.8;
+            targetRotationX = (mouseY / window.innerHeight) * 0.8;
+
+            // Update UI Interface elements real-time
+            valCoords.innerText = `X:${mouseX.toFixed(2)} Y:${mouseY.toFixed(2)}`;
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function switchDimension(dimIndex, btnElement) {
+            activeDimension = dimIndex;
+            
+            // Toggle active classes on glass elements
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            btnElement.classList.add('active');
+
+            // Cinematic UI Audio effect mimic simulation
+            valInertia.style.color = '#ff007f';
+            setTimeout(() => valInertia.style.color = 'var(--neon-cyan)', 600);
+        }
+
+        // --- Loop Pipeline & Physics Morphing ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const time = Date.now() * 0.0005;
+            const positions = geometry.attributes.position.array;
+
+            // Interpolation Morphing loop inside WebGL space
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                const i3 = i * 3;
+                let targetX, targetY, targetZ;
+
+                // Pick active structural dimension array matrix
+                if (activeDimension === 0) {
+                    targetX = basePositions[i].dim0[0];
+                    targetY = basePositions[i].dim0[1];
+                    targetZ = basePositions[i].dim0[2];
+                } else if (activeDimension === 1) {
+                    targetX = basePositions[i].dim1[0];
+                    targetY = basePositions[i].dim1[1];
+                    targetZ = basePositions[i].dim1[2];
+                } else {
+                    targetX = basePositions[i].dim2[0];
+                    targetY = basePositions[i].dim2[1];
+                    targetZ = basePositions[i].dim2[2];
+                }
+
+                // Add wavy fluid mathematical vector disturbances over runtime
+                if(activeDimension === 0) {
+                    targetX += Math.sin(time + i) * 0.5;
+                } else if(activeDimension === 1) {
+                    targetY += Math.cos(time + (i * 0.1)) * 0.3;
+                }
+
+                // Linear smooth interpolation transition vector calculations (Easing)
+                positions[i3]   += (targetX - positions[i3]) * 0.05;
+                positions[i3+1] += (targetY - positions[i3+1]) * 0.05;
+                positions[i3+2] += (targetZ - positions[i3+2]) * 0.05;
+            }
+            geometry.attributes.position.needsUpdate = true;
+
+            // Layered Camera Interia Tracking
+            currentRotationX += (targetRotationX - currentRotationX) * 0.05;
+            currentRotationY += (targetRotationY - currentRotationY) * 0.05;
+
+            particleSystem.rotation.x = currentRotationX + (time * 0.02);
+            particleSystem.rotation.y = currentRotationY + (time * 0.01);
+
+            // Cinematic Camera Depth Pulsing
+            camera.position.z = 120 + Math.sin(time * 0.5) * 8;
+
+            // Telemetry updates calculation metrics
+            const combinedInertia = Math.abs(currentRotationX) + Math.abs(currentRotationY);
+            valInertia.innerText = combinedInertia.toFixed(4);
+
+            // Animate interface diagnostics bars
+            if(Math.random() > 0.7) {
+                const children = barContainer.children;
+                const randIdx = Math.floor(Math.random() * children.length);
+                children[randIdx].style.height = Math.random() * 100 + '%';
+                children[randIdx].style.backgroundColor = Math.random() > 0.5 ? 'var(--neon-cyan)' : 'var(--neon-magenta)';
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // Clock Script
+        setInterval(() => {
+            const d = new Date();
+            document.getElementById('clock').innerText = `SYS_STATUS: ACTIVE // UTC_${d.getUTCHours()}:${d.getUTCMinutes()}:${d.getUTCSeconds()}`;
+        }, 1000);
+
+        window.onload = init;
+    </script>
+</body>
+</html>
